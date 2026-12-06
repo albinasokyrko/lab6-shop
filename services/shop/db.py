@@ -34,4 +34,13 @@ def init_db():
                 status VARCHAR(20) NOT NULL
             );
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS tx_log (
+                tx_id VARCHAR(64) PRIMARY KEY,
+                order_id VARCHAR(64) NOT NULL,
+                decision VARCHAR(20) NOT NULL,
+                warehouse_ack BOOLEAN DEFAULT FALSE,
+                bank_ack BOOLEAN DEFAULT FALSE
+            );
+        """)
     conn.close()

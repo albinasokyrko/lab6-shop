@@ -30,4 +30,12 @@ def init_db():
                 balance INT NOT NULL
             );
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                tx_id VARCHAR(64) PRIMARY KEY,
+                user_id VARCHAR(32) NOT NULL,
+                amount INT NOT NULL,
+                state VARCHAR(20) NOT NULL
+            );
+        """)
     conn.close()

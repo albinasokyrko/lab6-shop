@@ -32,4 +32,12 @@ def init_db():
                 stock INT NOT NULL
             );
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                tx_id VARCHAR(64) PRIMARY KEY,
+                product_id VARCHAR(32) NOT NULL,
+                qty INT NOT NULL,
+                state VARCHAR(20) NOT NULL
+            );
+        """)
     conn.close()
