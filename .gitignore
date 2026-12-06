@@ -1,0 +1,17 @@
+# Секрети та конфігурація
+.env
+*.env
+*.pem
+*.ppk
+
+# Terraform 
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
