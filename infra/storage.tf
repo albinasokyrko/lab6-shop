@@ -2,9 +2,23 @@ resource "random_id" "bucket_suffix" {
   byte_length = 4
 }
 
-resource "aws_s3_bucket" "receipts" {
-  bucket        = "lab6-shop-receipts-${random_id.bucket_suffix.hex}"
-  force_destroy = true
+locals {
+  bucket_name = "lab6-shop-receipts-${random_id.bucket_suffix.hex}"
+}
+
+resource "null_resource" "s3_bucket" {
+  triggers = {
+    bucket_name = local.bucket_name
+  }
+
+  provisioner "local-exec" {
+    command = "aws s3 mb s3://${self.triggers.bucket_name} --region us-east-1"
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "aws s3 rb s3://${self.triggers.bucket_name} --force --region us-east-1"
+  }
 }
 
 resource "aws_db_instance" "mysql" {

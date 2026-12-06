@@ -24,7 +24,7 @@ resource "aws_instance" "warehouse" {
     db_password   = var.db_password
     warehouse_url = ""
     bank_url      = ""
-    s3_bucket     = aws_s3_bucket.receipts.bucket
+    s3_bucket     = local.bucket_name
   })
 
   tags = {
@@ -48,7 +48,7 @@ resource "aws_instance" "bank" {
     db_password   = var.db_password
     warehouse_url = ""
     bank_url      = ""
-    s3_bucket     = aws_s3_bucket.receipts.bucket
+    s3_bucket     = local.bucket_name
   })
 
   tags = {
@@ -72,7 +72,7 @@ resource "aws_instance" "shop" {
     db_password   = var.db_password
     warehouse_url = "http://${aws_instance.warehouse.private_ip}:8081"
     bank_url      = "http://${aws_instance.bank.private_ip}:8082"
-    s3_bucket     = aws_s3_bucket.receipts.bucket
+    s3_bucket     = local.bucket_name
   })
 
   tags = {

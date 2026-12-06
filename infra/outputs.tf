@@ -25,5 +25,5 @@ output "rds_endpoint" {
 
 output "s3_bucket_name" {
   description = "Ім'я створеного S3-бакета"
-  value       = aws_s3_bucket.receipts.bucket
+  value       = local.bucket_name
 }
