@@ -9,7 +9,7 @@ SCENARIO = sys.argv[2] if len(sys.argv) > 2 else "sale"  # "sale" (u1..u20) аб
 def buy(user):
     t0 = time.perf_counter()
     try:
-        r = requests.post(f"{SHOP_URL}/orders", json={"user": user, "product": "p1", "qty": 1}, timeout=15)
+        r = requests.post(f"{SHOP_URL}/orders", json={"user": user, "product": "p1", "qty": 1}, timeout=20  )
         dt = time.perf_counter() - t0
         return r.status_code, r.json(), dt
     except Exception as e:

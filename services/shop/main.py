@@ -119,7 +119,7 @@ def create_order():
 
     def call_prepare(url, payload):
         try:
-            r = requests.post(url, json=payload, timeout=3)
+            r = requests.post(url, json=payload, timeout=10)
             if r.status_code == 200:
                 return r.json()
             return {"vote": "ERROR"}
@@ -173,13 +173,13 @@ def create_order_level1():
     data = request.get_json()
     user_id, product_id, qty = data["user"], data["product"], int(data.get("qty", 1))
     order_id = str(uuid.uuid4())[:8]
-    w_resp = requests.post(f"{WAREHOUSE_URL}/reserve", json={"product": product_id, "qty": qty}, timeout=3)
+    w_resp = requests.post(f"{WAREHOUSE_URL}/reserve", json={"product": product_id, "qty": qty}, timeout=10)
     if w_resp.status_code == 409:
         return jsonify({"error": "out_of_stock"}), 409
     total_price = w_resp.json()["price"] * qty
-    b_resp = requests.post(f"{BANK_URL}/charge", json={"user": user_id, "amount": total_price}, timeout=3)
+    b_resp = requests.post(f"{BANK_URL}/charge", json={"user": user_id, "amount": total_price}, timeout=10)
     if b_resp.status_code == 402:
-        requests.post(f"{WAREHOUSE_URL}/release", json={"product": product_id, "qty": qty}, timeout=3)
+        requests.post(f"{WAREHOUSE_URL}/release", json={"product": product_id, "qty": qty}, timeout=10)
         return jsonify({"error": "insufficient_funds"}), 402
     conn = get_conn()
     with conn.cursor() as cur:

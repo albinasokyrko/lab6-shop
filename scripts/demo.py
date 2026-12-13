@@ -110,10 +110,25 @@ def set_delay(seconds):
     time.sleep(2)
 
 
-def latest_tx():
+def get_all_tx():
     _, data = http_req("GET", "/tx_log")
-    rows = data if isinstance(data, list) else data.get("tx_log", [])
-    return rows[0] if rows else {}
+    return data if isinstance(data, list) else data.get("tx_log", [])
+
+
+def wait_new_tx(known_ids):
+    for _ in range(5):
+        for row in get_all_tx():
+            if row.get("tx_id") not in known_ids:
+                return row
+        time.sleep(0.3)
+    return {}
+
+
+def get_tx_by_id(tx_id):
+    for row in get_all_tx():
+        if row.get("tx_id") == tx_id:
+            return row
+    return {}
 
 
 def check_participants(tx_id):
@@ -127,8 +142,9 @@ def run_2_1():
     print("Сценарій 1.1 & 2.1: Успішна покупка (201) та голос NO (402)")
     http_req("POST", "/admin/reset")
     for i in (1, 2):
+        known = {r["tx_id"] for r in get_all_tx()}
         code, body = http_req("POST", "/orders", {"user": "u1", "product": "p1", "qty": 1})
-        tx = latest_tx()
+        tx = wait_new_tx(known)
         tx_id = tx.get("tx_id")
         print(f"Запит #{i}: HTTP {code} -> {body} | tx_log: tx_id={tx_id}, decision={tx.get('decision')}")
         check_participants(tx_id)
@@ -143,8 +159,9 @@ def run_2_2():
     http_req("POST", "/admin/reset")
     ssh_bank("sudo systemctl stop bank")
     try:
+        known = {r["tx_id"] for r in get_all_tx()}
         code, body = http_req("POST", "/orders", {"user": "u1", "product": "p1", "qty": 1})
-        tx = latest_tx()
+        tx = wait_new_tx(known)
         tx_id = tx.get("tx_id")
         print(f"Відповідь Магазину: HTTP {code} -> {body}")
         print(f"Warehouse GET /tx/{tx_id}:", ssh_shop(f"curl -s http://{CFG['wh_ip']}:8081/tx/{tx_id}"))
@@ -159,10 +176,11 @@ def run_2_3():
     http_req("POST", "/admin/reset")
     set_delay(15)
     try:
+        known = {r["tx_id"] for r in get_all_tx()}
         with ThreadPoolExecutor(max_workers=1) as ex:
             fut = ex.submit(http_req, "POST", "/orders", {"user": "u1", "product": "p1", "qty": 1})
             time.sleep(3)
-            tx = latest_tx()
+            tx = wait_new_tx(known)
             tx_id = tx.get("tx_id")
             print(f"ДО SIGKILL -> tx_log: tx_id={tx_id}, decision={tx.get('decision')}")
             check_participants(tx_id)
@@ -171,7 +189,7 @@ def run_2_3():
             time.sleep(3)
 
             print("Лог відновлення координатора:\n", ssh_shop("sudo journalctl -u shop -n 10 --no-pager | grep RECOVERY || true"))
-            tx_after = latest_tx()
+            tx_after = get_tx_by_id(tx_id)
             print(f"ПІСЛЯ рестарту -> tx_log: tx_id={tx_id}, decision={tx_after.get('decision')}")
             check_participants(tx_id)
             print("GET /state після відновлення:", http_req("GET", "/state")[1])
@@ -185,28 +203,30 @@ def run_2_4():
     http_req("POST", "/admin/reset")
     set_delay(15)
     try:
+        known = {r["tx_id"] for r in get_all_tx()}
         with ThreadPoolExecutor(max_workers=1) as ex:
             fut = ex.submit(http_req, "POST", "/orders", {"user": "u1", "product": "p1", "qty": 1})
             time.sleep(3)
             ssh_bank("sudo systemctl stop bank")
             code, body = fut.result()
-            tx = latest_tx()
+            tx = wait_new_tx(known)
             tx_id = tx.get("tx_id")
             print(f"Поки Банк ЗУПИНЕНИЙ -> Відповідь клієнту: HTTP {code} -> {body}")
             print(f"tx_log: decision={tx.get('decision')}, warehouse_ack={tx.get('warehouse_ack')}, bank_ack={tx.get('bank_ack')}")
             print("Warehouse GET /tx:", ssh_shop(f"curl -s http://{CFG['wh_ip']}:8081/tx/{tx_id}"))
 
-            db_check = (
-                "python3 -c \"import os, pymysql; "
+            py_code = (
+                "import os, pymysql; "
                 "c=pymysql.connect(host=os.environ['DB_HOST'],user=os.environ['DB_USER'],password=os.environ['DB_PASSWORD'],database='bank'); "
-                f"cur=c.cursor(); cur.execute(\\\"SELECT tx_id, user_id, amount, state FROM transactions WHERE tx_id='{tx_id}'\\\"); "
-                "print('RDS bank.transactions:', cur.fetchone())\""
+                "cur=c.cursor(); cur.execute('SELECT tx_id, user_id, amount, state FROM transactions WHERE tx_id=%s', (os.environ['CHECK_TX_ID'],)); "
+                "print('RDS bank.transactions:', cur.fetchone())"
             )
-            print(" ", ssh_shop(f"bash -c 'set -a; source /etc/app.env; set +a; {db_check}'"))
+            remote_cmd = f"set -a; source /etc/app.env; set +a; CHECK_TX_ID={shlex.quote(str(tx_id))} python3 -c {shlex.quote(py_code)}"
+            print(" ", ssh_shop(remote_cmd))
 
             ssh_bank("sudo systemctl start bank")
             time.sleep(6)
-            tx_after = latest_tx()
+            tx_after = get_tx_by_id(tx_id)
             print(f"ПІСЛЯ запуску Банку -> tx_log: bank_ack={tx_after.get('bank_ack')}")
             check_participants(tx_id)
     finally:
@@ -220,10 +240,11 @@ def run_2_5():
         http_req("POST", "/orders", {"user": f"u{i}", "product": "p1", "qty": 1})
     set_delay(15)
     try:
+        known = {r["tx_id"] for r in get_all_tx()}
         with ThreadPoolExecutor(max_workers=1) as ex:
             fut = ex.submit(http_req, "POST", "/orders", {"user": "u10", "product": "p1", "qty": 1})
             time.sleep(3)
-            tx = latest_tx()
+            tx = wait_new_tx(known)
             tx_id = tx.get("tx_id")
             print(f"u10 утримує останню станцію (tx_id={tx_id}):")
             check_participants(tx_id)
@@ -238,7 +259,7 @@ def run_2_5():
 
 
 def run_2_6():
-    print("\n Сценарії 1.3 та 2.6: Конкурентні тести та бекап у S3")    
+    print("\nСценарії 1.3 та 2.6: Конкурентні тести та бекап у S3")
     http_req("POST", "/admin/reset")
     subprocess.run([sys.executable, str(ROOT / "scripts/load_test.py"), BASE_URL, "double"], check=True)
     print("GET /state після double:", http_req("GET", "/state")[1])
