@@ -42,7 +42,7 @@ def deliver_decision(tx_id: str, decision: str):
 
             if not row["warehouse_ack"]:
                 try:
-                    r = requests.post(f"{WAREHOUSE_URL}/tx/{tx_id}/{action}", timeout=3)
+                    r = requests.post(f"{WAREHOUSE_URL}/tx/{tx_id}/{action}", timeout=10)
                     if r.status_code == 200:
                         cur.execute("UPDATE tx_log SET warehouse_ack = TRUE WHERE tx_id = %s", (tx_id,))
                         logging.info(f"tx={tx_id} Warehouse ACK {decision}")

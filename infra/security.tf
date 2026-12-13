@@ -7,6 +7,7 @@ resource "aws_security_group" "sg_shop" {
   name        = "lab6-sg-shop"
   description = "Allow HTTP 8080 from internet and SSH from my_ip"
   vpc_id      = data.aws_vpc.default.id
+  revoke_rules_on_delete = true
 
   ingress {
     from_port   = 8080
@@ -33,8 +34,9 @@ resource "aws_security_group" "sg_shop" {
 # для Складу та Банку 
 resource "aws_security_group" "sg_internal" {
   name        = "lab6-sg-internal"
-  description = "Allow 8081-8082 only from sg_shop and SSH from my_ip"
+  description = "Allow 8081-8082 only from sg_shop and SSH from my_ip and sg_shop"
   vpc_id      = data.aws_vpc.default.id
+  revoke_rules_on_delete = true
 
   ingress {
     from_port       = 8081
@@ -44,10 +46,11 @@ resource "aws_security_group" "sg_internal" {
   }
 
   ingress {
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.my_ip]
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    cidr_blocks     = [var.my_ip]
+    security_groups = [aws_security_group.sg_shop.id]
   }
 
   egress {
