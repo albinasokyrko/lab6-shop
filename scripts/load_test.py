@@ -3,7 +3,9 @@ import time
 import requests
 from concurrent.futures import ThreadPoolExecutor
 
-SHOP_URL = sys.argv[1] if len(sys.argv) > 1 else "http://54.152.166.246:8080"
+if len(sys.argv) < 2:
+    sys.exit("Usage: python scripts/load_test.py SHOP_URL [sale|double]")
+SHOP_URL = sys.argv[1].rstrip("/")
 SCENARIO = sys.argv[2] if len(sys.argv) > 2 else "sale"  # "sale" (u1..u20) або "double" (u1 x2)
 
 def buy(user):
@@ -16,7 +18,12 @@ def buy(user):
         return 0, {"error": str(e)}, time.perf_counter() - t0
 
 if __name__ == "__main__":
-    requests.post(f"{SHOP_URL}/admin/reset", timeout=5)
+    if SCENARIO not in ("sale", "double"):
+        sys.exit("Scenario must be sale or double")
+    reset = requests.post(f"{SHOP_URL}/admin/reset", timeout=15)
+    reset.raise_for_status()
+    if reset.json().get("status") != "ok":
+        sys.exit("Reset failed")
     users = [f"u{i}" for i in range(1, 21)] if SCENARIO == "sale" else ["u1", "u1"]
 
     t_start = time.perf_counter()

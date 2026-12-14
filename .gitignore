@@ -1,22 +1,30 @@
+
 # Секрети та конфігурація
 .env
+.env.*
 *.env
 *.pem
 *.ppk
+*.key
 
-# Terraform 
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
 
 # Python
 __pycache__/
 *.py[cod]
 venv/
 .venv/
+
+# Архіви та резервні копії
 *.zip
-.terraform/
-*.tfstate*
-*.pem
-.env
+*.sql
+*.sql.gz
+

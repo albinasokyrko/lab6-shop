@@ -1,10 +1,12 @@
 #!/bin/bash
+set -euo pipefail
 exec > >(tee /var/log/user-data.log|logger -t user-data -s 2>/dev/console) 2>&1
 
 dnf update -y
 dnf install -y git python3-pip mariadb105
 
-cat <<EOF > /etc/app.env
+umask 077
+cat <<'EOF' > /etc/app.env
 DB_HOST=${db_host}
 DB_PORT=3306
 DB_USER=${db_user}
@@ -18,7 +20,7 @@ EOF
 chmod 600 /etc/app.env
 
 # Клонування репозиторію та встановлення залежностей
-git clone ${repo_url} /opt/app
+git clone "${repo_url}" /opt/app
 pip3 install -r /opt/app/services/${service_name}/requirements.txt
 
 # Реєстрація служби systemd з Restart=always
@@ -41,4 +43,4 @@ EOF
 
 systemctl daemon-reload
 systemctl enable ${service_name}
-systemctl start ${service_name}
+systemctl start --no-block ${service_name}

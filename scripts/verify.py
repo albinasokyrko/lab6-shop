@@ -1,21 +1,49 @@
 import sys
 import requests
 
-SHOP_URL = sys.argv[1] if len(sys.argv) > 1 else "http://54.152.166.246:8080"
+if len(sys.argv) < 2:
+    sys.exit("Usage: python scripts/verify.py SHOP_URL")
 
-state = requests.get(f"{SHOP_URL}/state", timeout=5).json()
-tx_log = requests.get(f"{SHOP_URL}/tx_log", timeout=5).json()
+url = sys.argv[1].rstrip("/")
 
-stock_p1 = state["stock"]["p1"]
-confirmed = state["orders"]["CONFIRMED"]
-pending = state["orders"]["PENDING"]
+
+def get_json(path):
+    r = requests.get(url + path, timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+state = get_json("/state")
+tx_log = get_json("/tx_log")
+if isinstance(tx_log, dict):
+    tx_log = tx_log["tx_log"]
+
+stock = state["stock"]["p1"]
+confirmed = state["orders"].get("CONFIRMED", 0)
+pending = state["orders"].get("PENDING", 0)
 balances = state["balances"]
+spent = sum(1500 - b for b in balances.values())
+unresolved = [
+    t for t in tx_log
+    if t["decision"] not in ("COMMIT", "ABORT")
+    or not (t["warehouse_ack"] and t["bank_ack"])
+]
 
-total_spent = sum(1500 - bal for bal in balances.values())
-unresolved_tx = [t for t in tx_log if not (t["warehouse_ack"] and t["bank_ack"])]
+checks = [
+    ("Залишок >= 0, продано + залишок == 10", stock >= 0 and confirmed + stock == 10),
+    ("Усі 20 балансів наявні та невід’ємні",
+     set(balances) == {f"u{i}" for i in range(1, 21)}
+     and all(b >= 0 for b in balances.values())),
+    ("Списано == CONFIRMED * 1000", spent == confirmed * 1000),
+    ("Немає PENDING", pending == 0),
+    ("Немає незавершених записів tx_log", not unresolved),
+]
 
-print(" ПЕРЕВІРКА ІНВАРІАНТІВ")
-print(f"1. Залишок на складі: {stock_p1} (не від'ємний: {stock_p1 >= 0}, продано + залишок == 10: {confirmed + stock_p1 == 10})")
-print(f"2. Мінімальний баланс покупця: {min(balances.values())} (не від'ємний: {min(balances.values()) >= 0})")
-print(f"3. Списано грошей: {total_spent} грн == CONFIRMED ({confirmed}) * 1000: {total_spent == confirmed * 1000}")
-print(f"4. Завислих PENDING замовлень: {pending} | Незавершених 2PC транзакцій у tx_log: {len(unresolved_tx)}")
+print("ПЕРЕВІРКА ІНВАРІАНТІВ (замовлення по 1 одиниці)")
+print(f"stock={stock}, CONFIRMED={confirmed}, PENDING={pending}, spent={spent}")
+print(f"unresolved_tx_log={len(unresolved)}")
+for name, passed in checks:
+    print(f"{'PASS' if passed else 'FAIL'}: {name}")
+
+print("PREPARED в БД учасників перевіряється окремо через demo.py 2.6.")
+sys.exit(0 if all(passed for _, passed in checks) else 1)

@@ -1,6 +1,18 @@
 #!/bin/bash
+set -euo pipefail
+umask 077
 source /etc/app.env
-BACKUP_FILE="backup_$(date +%Y%m%d_%H%M%S).sql"
-mysqldump -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASSWORD" --databases shop warehouse bank > "/tmp/$BACKUP_FILE"
-aws s3 cp "/tmp/$BACKUP_FILE" "s3://$S3_BUCKET/backups/$BACKUP_FILE" --region us-east-1
-echo "Backup uploaded to s3://$S3_BUCKET/backups/$BACKUP_FILE"
+
+case "$DB_USER" in
+    shop_user) SCHEMA=shop ;;
+    warehouse_user) SCHEMA=warehouse ;;
+    bank_user) SCHEMA=bank ;;
+    *) echo "Unexpected database user" >&2; exit 1 ;;
+esac
+
+# Emit only the local schema's SQL dump to stdout.
+# The administrator's demo.py collects all three dumps.
+MYSQL_PWD="$DB_PASSWORD" mysqldump \
+    -h "$DB_HOST" -P "${DB_PORT:-3306}" -u "$DB_USER" \
+    --single-transaction --quick --skip-lock-tables --no-tablespaces \
+    --databases "$SCHEMA"
