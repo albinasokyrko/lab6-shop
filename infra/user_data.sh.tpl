@@ -21,7 +21,14 @@ chmod 600 /etc/app.env
 
 # Клонування репозиторію та встановлення залежностей
 git clone "${repo_url}" /opt/app
-pip3 install -r /opt/app/services/${service_name}/requirements.txt
+/usr/bin/python3 -m venv /opt/venv
+
+/opt/venv/bin/python -m pip install --upgrade pip
+
+/opt/venv/bin/python -m pip install \
+    -r /opt/app/services/${service_name}/requirements.txt
+
+chmod -R a+rX /opt/venv
 
 # Реєстрація служби systemd з Restart=always
 cat <<EOF > /etc/systemd/system/${service_name}.service
@@ -33,7 +40,7 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/app/services/${service_name}
 EnvironmentFile=/etc/app.env
-ExecStart=/usr/bin/python3 /opt/app/services/${service_name}/main.py
+ExecStart=/opt/venv/bin/python /opt/app/services/${service_name}/main.py
 Restart=always
 RestartSec=2
 

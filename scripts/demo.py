@@ -163,7 +163,7 @@ def prepared_count(remote, schema):
         "cur.execute(\"SELECT COUNT(*) FROM transactions WHERE state='PREPARED'\"); "
         "print(cur.fetchone()[0]); c.close()"
     )
-    cmd = f"set -a; source /etc/app.env; set +a; python3 -c {shlex.quote(code)}"
+    cmd = f"set -a; source /etc/app.env; set +a; /opt/venv/bin/python -c {shlex.quote(code)}"
     return int(remote(f"sudo bash -c {shlex.quote(cmd)}"))
 
 
@@ -277,7 +277,7 @@ def run_2_4():
                 "cur=c.cursor(); cur.execute('SELECT tx_id, user_id, amount, state FROM transactions WHERE tx_id=%s', (os.environ['CHECK_TX_ID'],)); "
                 "print('RDS bank.transactions:', cur.fetchone())"
             )
-            inner_sh = f"set -a; source /etc/app.env; set +a; CHECK_TX_ID={shlex.quote(str(tx_id))} python3 -c {shlex.quote(py_code)}"
+            inner_sh = f"set -a; source /etc/app.env; set +a; CHECK_TX_ID={shlex.quote(str(tx_id))} /opt/venv/bin/python -c {shlex.quote(py_code)}"
             print(" ", ssh_bank(f"sudo bash -c {shlex.quote(inner_sh)}"))
 
             ssh_bank("sudo systemctl start bank")

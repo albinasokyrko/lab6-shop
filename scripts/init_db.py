@@ -71,7 +71,8 @@ def main():
                "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=10",
                "-o", "StrictHostKeyChecking=accept-new",
                f"ec2-user@{os.environ['LAB6_SHOP_IP']}",
-               "/usr/bin/python3", "-"]
+               "bash", "-c",
+                "'until test -x /opt/venv/bin/python; do sleep 5; done; exec /opt/venv/bin/python -'"]
     for attempt in range(60):
         result = subprocess.run(command, input=payload, text=True)
         if result.returncode == 0:
